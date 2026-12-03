@@ -193,4 +193,95 @@ class RmeBerkasVerifikasiTest extends TestCase
         $this->get('/v?kode=abc')->assertNotFound()->assertSee('Kode tidak terdaftar');
         Http::assertNothingSent();
     }
+
+    public function test_tampilan_bersama_semua_keadaan(): void
+    {
+        $status = 'berlaku';
+        Http::fake(function () use (&$status) {
+            return $status === 'putus' ? Http::failedConnection() : Http::response($this->jawaban($status));
+        });
+
+        foreach (['berlaku', 'diganti', 'putus'] as $status) {
+            $html = $this->get('/v/3Q0RDB8645CJ')->getContent();
+            $this->assertStringContainsString('<html lang="id"', $html, $status);
+            $this->assertStringContainsString('<meta name="robots" content="noindex, nofollow">', $html, $status);
+            $this->assertStringContainsString('alt="Logo RSU Nirwana"', $html, $status);
+            $this->assertStringContainsString('Halaman ini mencatat bahwa berkas dibuat dan ditandai dokter lewat RME RSU Nirwana.', $html, $status);
+            foreach (['tersertifikasi', 'ditandatangani', 'lucide', 'fonts.googleapis'] as $terlarang) {
+                $this->assertStringNotContainsString($terlarang, strtolower($html), "$status: $terlarang");
+            }
+        }
+    }
+
+    public function test_rincian_berlaku_dengan_waktu_wita(): void
+    {
+        Http::fake([self::API => Http::response($this->jawaban('berlaku'))]);
+
+        $this->get('/v/3Q0RDB8645CJ')
+            ->assertSee('Isi berkas sama dengan yang tercatat di RME.')
+            ->assertSee('Resume Medis Rawat Jalan')
+            ->assertSee('10 September 2026')
+            ->assertSee('Poli Rehabilitasi Medik')
+            ->assertSee('Diverifikasi dokter')
+            ->assertSee('10 September 2026 pukul 11.42')
+            ->assertSee('10 September 2026 pukul 11.45')
+            ->assertSee('Cocokkan jenis berkas, tanggal pelayanan, dan nama dokter dengan kertas di tangan Anda.')
+            ->assertDontSee('Minta cetakan terbaru');
+    }
+
+    public function test_waktu_selalu_wita_walau_zona_lain(): void
+    {
+        Http::fake([self::API => Http::response($this->jawaban('berlaku', ['ditandai_pada' => '2026-09-10T03:42:00+00:00']))]);
+
+        $this->get('/v/3Q0RDB8645CJ')->assertSee('10 September 2026 pukul 11.42');
+    }
+
+    public function test_rawat_inap_menampilkan_tanggal_masuk_sampai_keluar(): void
+    {
+        Http::fake([self::API => Http::response($this->jawaban('berlaku', [
+            'jenis' => 'Resume Medis Rawat Inap', 'tgl_pelayanan' => '2026-09-16', 'tgl_pelayanan_akhir' => '2026-09-20',
+            'unit' => 'Rawat inap', 'label_tanda' => 'Ditandai selesai',
+        ]))]);
+
+        $this->get('/v/3Q0RDB8645CJ')->assertSee('16 September 2026 s.d. 20 September 2026')->assertSee('Ditandai selesai');
+    }
+
+    public function test_diganti_menyebut_waktu_versi_baru_dan_saran(): void
+    {
+        Http::fake([self::API => Http::response($this->jawaban('diganti'))]);
+
+        $this->get('/v/3Q0RDB8645CJ')
+            ->assertSee('Versi baru dicetak 12 September 2026 pukul 08.05. Kertas ini bukan versi terakhir.')
+            ->assertSee('Minta cetakan terbaru ke bagian rekam medis RSU Nirwana.');
+    }
+
+    public function test_dihapus_tanpa_rincian_identitas(): void
+    {
+        Http::fake([self::API => Http::response($this->jawaban('dihapus'))]);
+
+        $this->get('/v/3Q0RDB8645CJ')
+            ->assertSee('Berkas ini sudah dihapus dari RME.')
+            ->assertDontSee('I*** A*** N***', false)
+            ->assertDontSee('Minta cetakan terbaru');
+    }
+
+    public function test_tidak_terdaftar_menyebut_kode_yang_diketik(): void
+    {
+        Http::fake([self::API => Http::response(['status' => 'tidak_terdaftar'], 404)]);
+
+        $this->get('/v/3Q0RDB8645CJ')
+            ->assertSee('Kode 3Q0R-DB86-45CJ tidak ada di RME RSU Nirwana. Periksa lagi huruf dan angkanya.');
+    }
+
+    public function test_form_isian_ramah_ponsel(): void
+    {
+        Http::fake();
+
+        $this->get('/v')
+            ->assertSee('<label for="kode"', false)
+            ->assertSee('Kode di bawah QR')
+            ->assertSee('Periksa kode')
+            ->assertSee('inputmode="text"', false)
+            ->assertSee('autocomplete="off"', false);
+    }
 }
