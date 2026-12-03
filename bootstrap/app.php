@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'admin' => \App\Http\Middleware\EnsureUserIsAdmin::class,
             'qr-link.enabled' => \App\Http\Middleware\EnsureQrLinkEnabled::class,
+            'rme-verifikasi.enabled' => \App\Http\Middleware\EnsureRmeVerifikasiEnabled::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

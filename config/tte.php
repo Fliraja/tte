@@ -107,5 +107,37 @@ return [
 
     'qr_link_code_length' => 10,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Verifikasi Berkas RME Feature Flag
+    |--------------------------------------------------------------------------
+    |
+    | When enabled, the public pages /v and /v/{kode} check PDF documents from
+    | RME RSU Nirwana (resume, asesmen IGD, formulir KFR) whose QR replaces the
+    | doctor's wet signature. TTE stores nothing: every answer comes from the
+    | RME API over the LAN. Turn this on before RME starts printing QR codes,
+    | and do not switch it off afterwards (printed QR codes point here).
+    |
+    */
+
+    'rme_verifikasi_enabled' => (bool) env('TTE_RME_VERIFIKASI_ENABLED', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | RME API Connection
+    |--------------------------------------------------------------------------
+    |
+    | url: RME base URL reachable from this server (LAN).
+    | kunci: shared key sent as X-Kunci-Verifikasi; must equal RME_VERIFIKASI_KUNCI.
+    | timeout: seconds before the page shows "Belum bisa diperiksa".
+    |
+    */
+
+    'rme' => [
+        'url' => env('TTE_RME_URL', 'http://192.168.10.20'),
+        'kunci' => env('TTE_RME_KUNCI'),
+        'timeout' => 3,
+    ],
+
 ];
 

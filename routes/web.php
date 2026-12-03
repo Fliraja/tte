@@ -8,6 +8,7 @@ use App\Http\Controllers\QrDocumentController;
 use App\Http\Controllers\QrGenerationController;
 use App\Http\Controllers\QrLinkController;
 use App\Http\Controllers\QrLinkRedirectController;
+use App\Http\Controllers\RmeBerkasController;
 use App\Http\Controllers\SignerController;
 use App\Http\Controllers\TanpaNomorController;
 use App\Http\Controllers\UserManagementController;
@@ -70,5 +71,13 @@ Route::get('/l/{code}', [QrLinkRedirectController::class, 'go'])
     ->where('code', '[a-z2-9]{10}')
     ->middleware(['qr-link.enabled', 'throttle:60,1'])
     ->name('qr-link.go');
+
+// Verifikasi berkas PDF RME (QR di tempat tanda tangan dokter): data dari API RME di LAN.
+Route::middleware(['rme-verifikasi.enabled', 'throttle:60,1'])->group(function () {
+    Route::get('/v', [RmeBerkasController::class, 'form'])->name('rme-berkas.form');
+    Route::get('/v/{kode}', [RmeBerkasController::class, 'show'])
+        ->where('kode', '[0-9A-Za-z-]{12,14}')
+        ->name('rme-berkas.show');
+});
 
 require __DIR__.'/auth.php';
